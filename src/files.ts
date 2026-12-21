@@ -1,6 +1,6 @@
 import { Directory, File, FileMode, Paths } from 'expo-file-system'
 import { shareAsync } from 'expo-sharing'
-import { api, ApiError, now } from './api'
+import { api, ApiError, now, fromSite } from './api'
 
 /** Small things the app remembers, as JSON files in its own private folder. */
 const note = (name: string) => new File(Paths.document, `${name}.json`)
@@ -8,12 +8,12 @@ export async function read<T>(name: string): Promise<T | null> {
   try { const f = note(name); return f.exists ? JSON.parse(await f.text()) as T : null } catch { return null }
 }
 export function write(name: string, data: unknown) {
-  try { const f = note(name); if (!f.exists) f.create(); f.write(JSON.stringify(data)) } catch { /* not remembered, the app still works */ }
+  try { const f = note(name); if (!f.exists) f.create(); f.writeSync(JSON.stringify(data)) } catch { /* not remembered, the app still works */ }
 }
 
 const folder = (key: string) => new Directory(Paths.document, 'lessons', key)
 export const fileAt = (key: string, name: string) => new File(folder(key), name)
-export function makeFolder(key: string) { folder(key).create({ intermediates: true, idempotent: true }) }
+export function makeFolder(key: string) { const d = folder(key); if (!d.exists) d.create({ intermediates: true }) }
 export function dropFolder(key: string) { const d = folder(key); if (d.exists) d.delete() }
 export function dropAll() { const d = new Directory(Paths.document, 'lessons'); if (d.exists) d.delete() }
 export const freeSpace = () => Paths.availableDiskSpace
@@ -21,7 +21,7 @@ export const sizeNow = (f: File) => f.exists ? f.size ?? 0 : 0
 export function append(f: File, bytes: Uint8Array) {
   if (!f.exists) f.create()
   const h = f.open(FileMode.ReadWrite)
-  try { h.offset = h.size ?? 0; h.writeBytes(bytes) } finally { h.close() }
+  try { h.offset = h.size ?? 0; h.writeBytesSync(bytes) } finally { h.close() }
 }
 
 // ---------- files that belong to work or a test ----------
@@ -33,7 +33,7 @@ export async function fetched(url: string, name: string) {
   const to = new File(Paths.cache, `${url.length}-${url.slice(-9).replace(/\W/g, '')}-${name.replace(/[^\w.-]/g, '_')}`)
   if (to.exists) to.delete()
   to.create()
-  to.write(new Uint8Array(await res.arrayBuffer()))
+  to.writeSync(new Uint8Array(await res.arrayBuffer()))
   return to.uri
 }
 export async function openFile(url: string, name: string) { await shareAsync(await fetched(url, name), { dialogTitle: name }) }
@@ -47,7 +47,7 @@ export async function upload(parent: string, uri: string, name: string, onProgre
     for (let sent = 0, failed = 0; sent < size;) {
       try {
         h.offset = sent
-        const s = now(), res = await fetch(`${s.server}/api/uploads/${id}/`, { method: 'PUT', credentials: 'include', body: h.readBytes(Math.min(piece, size - sent)), headers: { 'Content-Type': 'application/octet-stream', 'Upload-Offset': String(sent), 'X-CSRFToken': s.session?.csrf ?? '', 'X-School-ID': s.session?.schools?.find((x) => x.role === 'student')?.id ?? '', 'X-User-ID': String(s.session?.user?.id ?? '') } })
+        const s = now(), res = await fetch(`${s.server}/api/uploads/${id}/`, { method: 'PUT', credentials: 'include', body: h.readBytesSync(Math.min(piece, size - sent)), headers: { ...fromSite(s.server), 'Content-Type': 'application/octet-stream', 'Upload-Offset': String(sent), 'X-CSRFToken': s.session?.csrf ?? '', 'X-School-ID': s.session?.schools?.find((x) => x.role === 'student')?.id ?? '', 'X-User-ID': String(s.session?.user?.id ?? '') } })
         const data = await res.json() as { received: number; detail?: string }
         if (!res.ok && res.status !== 409) throw res.status < 500 ? new ApiError(data.detail ?? 'The file was refused.', res.status) : new Error('server')
         sent = data.received; failed = 0; onProgress(sent / size)

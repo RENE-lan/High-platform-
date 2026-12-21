@@ -6,7 +6,10 @@ export const C = { ink: '#0e0e12', muted: '#4d5566', line: '#dfe3ea', canvas: '#
 export type IconName = ComponentProps<typeof Ionicons>['name']
 export const Icon = ({ name, size = 22, color = C.ink }: { name: IconName; size?: number; color?: string }) => <Ionicons name={name} size={size} color={color} accessibilityElementsHidden importantForAccessibility="no" aria-hidden />
 
-export const T = ({ style, bold, small, muted, ...p }: TextProps & { bold?: boolean; small?: boolean; muted?: boolean }) => <Text {...p} style={[s.text, bold && s.bold, small && s.small, muted && { color: C.muted }, style]} />
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]+ ?/gu
+/** The school asked for no emoji anywhere, also in what teachers, parents or Rene write. */
+export const plain = (v: ReactNode): ReactNode => typeof v === 'string' ? v.replace(EMOJI, '') : Array.isArray(v) ? v.map(plain) : v
+export const T = ({ style, bold, small, muted, children, ...p }: TextProps & { bold?: boolean; small?: boolean; muted?: boolean }) => <Text {...p} children={plain(children)} style={[s.text, bold && s.bold, small && s.small, muted && { color: C.muted }, style]} />
 export const H = ({ children }: { children: ReactNode }) => <T bold accessibilityRole="header" style={{ fontSize: 20, marginTop: 20, marginBottom: 10 }}>{children}</T>
 
 export function Button({ title, onPress, kind = 'dark', icon, disabled, busy, label }: { title: string; onPress: () => void; kind?: 'dark' | 'light' | 'bad' | 'violet'; icon?: IconName; disabled?: boolean; busy?: boolean; label?: string }) {
@@ -18,10 +21,10 @@ export function Button({ title, onPress, kind = 'dark', icon, disabled, busy, la
 export const Pill = ({ title, on, strong, onPress }: { title: string; on?: boolean; strong?: boolean; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[s.pill, strong ? { backgroundColor: C.violet, borderColor: C.violet } : on && { backgroundColor: C.blue }]}><T bold={on || strong} numberOfLines={1} style={{ fontSize: 14.5, color: strong ? C.white : C.ink }}>{title}</T></Pressable>
 export const Note = ({ children, tone = 'pink' }: { children: ReactNode; tone?: 'pink' | 'blue' }) => <View accessibilityLiveRegion="polite" style={{ backgroundColor: C[tone], borderRadius: 18, padding: 15, marginBottom: 14 }}><T>{children}</T></View>
 export const Wait = () => <ActivityIndicator color={C.violet} style={{ marginVertical: 40 }} size="large" />
-export const Field = ({ label, error, ...p }: TextInputProps & { label: string; error?: string }) => <View style={{ marginBottom: 14 }}><T bold style={{ marginBottom: 6 }}>{label}</T><TextInput accessibilityLabel={label} placeholderTextColor="#6b7280" {...p} style={s.field} />{!!error && <T small style={{ color: C.bad, marginTop: 4 }}>{error}</T>}</View>
+export const Field = ({ label, error, ...p }: TextInputProps & { label: string; error?: string }) => <View style={{ marginBottom: 14 }}><T bold style={{ marginBottom: 6 }}>{label}</T><TextInput accessibilityLabel={label} placeholderTextColor="#6b7280" {...p} style={[s.field, p.style]} />{!!error && <T small style={{ color: C.bad, marginTop: 4 }}>{error}</T>}</View>
 
-const LOOK: [RegExp, IconName][] = [[/social|geog/i, 'earth-outline'], [/math/i, 'calculator-outline'], [/physic|chem/i, 'magnet-outline'], [/life sci|bio|agric/i, 'leaf-outline'], [/scien/i, 'flask-outline'], [/histor/i, 'library-outline'], [/life ori/i, 'heart-outline'], [/techn|comput|inform/i, 'hardware-chip-outline'],
-  [/account|econ|business|finan/i, 'wallet-outline'], [/art|music|drama|dance/i, 'color-palette-outline'], [/engl/i, 'book-outline'], [/afrik|zulu|xhosa|sotho|tswana|venda|tsonga|swati|ndebele|lang|french/i, 'language-outline']]
+const LOOK: [RegExp, IconName][] = [[/social|geog/i, 'earth-outline'], [/math/i, 'calculator-outline'], [/physic|chem/i, 'magnet-outline'], [/life sci|bio|agric/i, 'leaf-outline'], [/scien/i, 'flask-outline'], [/histor/i, 'library-outline'], [/life ori/i, 'people-outline'], [/techn|comput|inform/i, 'hardware-chip-outline'],
+  [/account|econ|business|finan/i, 'wallet-outline'], [/art|music|drama|dance/i, 'brush-outline'], [/engl/i, 'book-outline'], [/afrik|zulu|xhosa|sotho|tswana|venda|tsonga|swati|ndebele|lang|french/i, 'language-outline']]
 export const subjectIcon = (name: string): IconName => LOOK.find(([r]) => r.test(name))?.[1] ?? 'bookmark-outline'
 
 /** The sign of the subject on a simple pattern. The pattern depends on the lesson, so it is always the same one. */

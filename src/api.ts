@@ -2,7 +2,7 @@ import Constants from 'expo-constants'
 import { useSyncExternalStore } from 'react'
 import { read, write } from './files'
 
-export type School = { id: string; name: string; role: string; student_id: string | null }
+export type School = { id: string; name: string; currency?: string; role: string; student_id: string | null }
 export type Session = { csrf: string; user?: { id: number; name: string; must_change_password: boolean } | null; schools?: School[]; student_schools?: { id: string; name: string }[] }
 export type LessonFile = { id: string; name: string; size: number; ready: boolean; kind: 'video' | 'note'; url: string | null }
 export type Lesson = { id: string; subject: string; title: string; notes: string; teacher_name: string; class_name: string; files: LessonFile[]; done: boolean }
@@ -16,6 +16,8 @@ export type Next = { kind: 'test' | 'assignment'; id: string; title: string; sub
 export type Subject = { name: string; teachers: string[]; average: number | null; pass_mark: number; status: string; reason: string; history: number[]; next: Next | null; weak_topic: { topic: string } | null }
 
 /** The computer that showed the QR code also runs the platform, so the address is known. It can be changed on the sign-in page. */
+/** A platform on the internet (https) checks where a change comes from, like a browser would; the app says it is the platform itself. */
+export const fromSite = (server: string): Record<string, string> => /^https:\/\//i.test(server) ? { Origin: server, Referer: `${server}/` } : {}
 export const guess = () => { const host = Constants.expoConfig?.hostUri?.split(':')[0]; return host ? `http://${host}:8082` : '' }
 
 type State = { ready: boolean; server: string; session: Session | null; offline: boolean; ended: boolean; writing: string }
@@ -37,7 +39,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   try {
     res = await fetch(`${state.server}/api/${path}`, {
       method, credentials: 'include', signal: stop.signal, body: body === undefined ? undefined : JSON.stringify(body),
-      headers: { Accept: 'application/json', 'X-CSRFToken': s?.csrf ?? '', 'X-School-ID': schoolOf(s)?.id ?? '', ...(s?.user ? { 'X-User-ID': String(s.user.id) } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { ...fromSite(state.server), Accept: 'application/json', 'X-CSRFToken': s?.csrf ?? '', 'X-School-ID': schoolOf(s)?.id ?? '', ...(s?.user ? { 'X-User-ID': String(s.user.id) } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     })
     if (res.status >= 502) throw new Error('down')
     data = res.status === 204 ? {} : await res.json()
@@ -71,10 +73,10 @@ export function useServer(text: string) {
   write('server', server === guess() ? '' : server)
   set({ server, session: state.session?.user ? state.session : null })
 }
-export async function signIn(body: Record<string, string>) {
+export async function signIn(body: Record<string, string>, path = 'login/') {
   const old = state.session, fresh = await api<Session>('session/')  // a security token that is still valid
   set({ session: { ...fresh, user: null } })
-  try { keep(await api<Session>('login/', 'POST', body)) } catch (e) { set({ session: old?.user ? old : fresh }); throw e }
+  try { keep(await api<Session>(path, 'POST', body)) } catch (e) { set({ session: old?.user ? old : fresh }); throw e }
 }
 export async function signOut() {
   await api('session/', 'DELETE')
