@@ -1,0 +1,65 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps } from 'react-native'
+
+export const C = { ink: '#0e0e12', muted: '#4d5566', line: '#dfe3ea', canvas: '#f1f5f9', violet: '#6a48de', blue: '#cde6f8', pink: '#fccfe9', bad: '#b8243a', good: '#0f7a4d', white: '#ffffff' }
+export type IconName = ComponentProps<typeof Ionicons>['name']
+export const Icon = ({ name, size = 22, color = C.ink }: { name: IconName; size?: number; color?: string }) => <Ionicons name={name} size={size} color={color} accessibilityElementsHidden importantForAccessibility="no" aria-hidden />
+
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]+ ?/gu
+/** The school asked for no emoji anywhere, also in what teachers, parents or Rene write. */
+export const plain = (v: ReactNode): ReactNode => typeof v === 'string' ? v.replace(EMOJI, '') : Array.isArray(v) ? v.map(plain) : v
+export const T = ({ style, bold, small, muted, children, ...p }: TextProps & { bold?: boolean; small?: boolean; muted?: boolean }) => <Text {...p} children={plain(children)} style={[s.text, bold && s.bold, small && s.small, muted && { color: C.muted }, style]} />
+export const H = ({ children }: { children: ReactNode }) => <T bold accessibilityRole="header" style={{ fontSize: 20, marginTop: 20, marginBottom: 10 }}>{children}</T>
+
+export function Button({ title, onPress, kind = 'dark', icon, disabled, busy, label }: { title: string; onPress: () => void; kind?: 'dark' | 'light' | 'bad' | 'violet'; icon?: IconName; disabled?: boolean; busy?: boolean; label?: string }) {
+  const color = kind === 'light' ? C.ink : kind === 'bad' ? C.bad : C.white
+  return <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityState={{ disabled: disabled || busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [s.button, { backgroundColor: kind === 'dark' ? C.ink : kind === 'violet' ? C.violet : C.white, borderWidth: 1, borderColor: kind === 'dark' ? C.ink : kind === 'violet' ? C.violet : C.line, opacity: disabled ? 0.45 : pressed ? 0.75 : 1 }]}>
+    {busy ? <ActivityIndicator size="small" color={color} /> : icon && <Icon name={icon} size={17} color={color} />}<T bold style={{ color, fontSize: 15 }}>{title}</T></Pressable>
+}
+/** A round choice. `strong` is the violet one, as Downloaded in the design. */
+export const Pill = ({ title, on, strong, onPress }: { title: string; on?: boolean; strong?: boolean; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[s.pill, strong ? { backgroundColor: C.violet, borderColor: C.violet } : on && { backgroundColor: C.blue }]}><T bold={on || strong} numberOfLines={1} style={{ fontSize: 14.5, color: strong ? C.white : C.ink }}>{title}</T></Pressable>
+export const Note = ({ children, tone = 'pink' }: { children: ReactNode; tone?: 'pink' | 'blue' }) => <View accessibilityLiveRegion="polite" style={{ backgroundColor: C[tone], borderRadius: 18, padding: 15, marginBottom: 14 }}><T>{children}</T></View>
+export const Wait = () => <ActivityIndicator color={C.violet} style={{ marginVertical: 40 }} size="large" />
+export const Field = ({ label, error, ...p }: TextInputProps & { label: string; error?: string }) => <View style={{ marginBottom: 14 }}><T bold style={{ marginBottom: 6 }}>{label}</T><TextInput accessibilityLabel={label} placeholderTextColor="#6b7280" {...p} style={[s.field, p.style]} />{!!error && <T small style={{ color: C.bad, marginTop: 4 }}>{error}</T>}</View>
+
+const LOOK: [RegExp, IconName][] = [[/social|geog/i, 'earth-outline'], [/math/i, 'calculator-outline'], [/physic|chem/i, 'magnet-outline'], [/life sci|bio|agric/i, 'leaf-outline'], [/scien/i, 'flask-outline'], [/histor/i, 'library-outline'], [/life ori/i, 'people-outline'], [/techn|comput|inform/i, 'hardware-chip-outline'],
+  [/account|econ|business|finan/i, 'wallet-outline'], [/art|music|drama|dance/i, 'brush-outline'], [/engl/i, 'book-outline'], [/afrik|zulu|xhosa|sotho|tswana|venda|tsonga|swati|ndebele|lang|french/i, 'language-outline']]
+export const subjectIcon = (name: string): IconName => LOOK.find(([r]) => r.test(name))?.[1] ?? 'bookmark-outline'
+
+/** The sign of the subject on a simple pattern. The pattern depends on the lesson, so it is always the same one. */
+export function Art({ id, subject }: { id: string; subject: string }) {
+  const n = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 3
+  return <View accessible={false} style={s.art}>
+    {n === 0 && [44, 72, 100, 128].map((d) => <View key={d} style={[s.ring, { width: d, height: d, borderRadius: d / 2, right: -d / 2, top: -d / 2 }]} />)}
+    {n === 1 && <View style={{ position: 'absolute', left: 9, bottom: 9, gap: 6, opacity: 0.5 }}>{[0, 1, 2].map((y) => <View key={y} style={{ flexDirection: 'row', gap: 7 }}>{[0, 1, 2, 3].map((x) => <View key={x} style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: C.white }} />)}</View>)}</View>}
+    {n === 2 && [30, 48, 66].map((d) => <View key={d} style={[s.ring, { width: d, height: d, left: -1, bottom: -1, borderLeftWidth: 0, borderBottomWidth: 0 }]} />)}
+    <Icon name={subjectIcon(subject)} size={38} color={C.white} /></View>
+}
+
+export const Box = ({ children, title, color, pad = 15 }: { children: ReactNode; title?: string; color?: string; pad?: number }) => <View style={{ borderWidth: color ? 0 : 1, borderColor: C.line, backgroundColor: color ?? C.white, borderRadius: 20, padding: pad, marginBottom: 13 }}>{!!title && <T bold accessibilityRole="header" style={{ fontSize: 18.5, marginBottom: 8 }}>{title}</T>}{children}</View>
+export const Badge = ({ text, tone = 'plain' }: { text: string; tone?: 'good' | 'bad' | 'warn' | 'plain' }) => <View style={{ alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: { good: '#e3f5ec', bad: '#fde8ea', warn: '#fdf2da', plain: C.canvas }[tone] }}><T small bold style={{ color: { good: C.good, bad: C.bad, warn: '#8f4a00', plain: C.muted }[tone] }}>{text}</T></View>
+export const Bar = ({ value, color = C.violet, back = C.line }: { value: number; color?: string; back?: string }) => <View style={{ height: 9, borderRadius: 5, backgroundColor: back, overflow: 'hidden' }}><View style={{ height: 9, borderRadius: 5, width: `${Math.max(0, Math.min(100, value))}%`, backgroundColor: color }} /></View>
+export const Wrong = ({ text }: { text?: string }) => text ? <View accessibilityLiveRegion="assertive" style={{ backgroundColor: '#fde8ea', borderRadius: 14, padding: 13, marginVertical: 8 }}><T style={{ color: C.bad }}>{text}</T></View> : null
+export const Line = ({ title, sub, right, onPress, first, icon }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; first?: boolean; icon?: IconName }) => <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11, borderTopWidth: first ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.6 : 1 })}>{icon && <Icon name={icon} />}<View style={{ flex: 1 }}><T bold>{title}</T>{!!sub && <T small muted>{sub}</T>}</View>{right}</Pressable>
+export const Wrap = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>
+/** A choice from a short list. */
+export const Choice = ({ title, on, onPress }: { title: string; on?: boolean; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ minHeight: 42, borderRadius: 21, borderWidth: 1, borderColor: on ? C.violet : C.line, backgroundColor: on ? C.violet : C.white, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' }}><T bold style={{ fontSize: 14.5, color: on ? C.white : C.ink }}>{title}</T></Pressable>
+export const sure = (title: string, text: string, yes: string, act: () => void) => Alert.alert(title, text, [{ text: 'Cancel', style: 'cancel' }, { text: yes, style: 'destructive', onPress: act }])
+/** Red below the pass mark, amber up to 60, green above. */
+export const band = (v: number, pass: number) => v < pass ? C.bad : v < Math.max(60, pass + 10) ? '#8f4a00' : C.good
+
+type Loaded<D> = { data?: D; error?: string; again: () => Promise<void> }
+/** A page that scrolls, can be pulled down to refresh, and shows what is missing while it loads. */
+export function Page<D>({ q, children }: { q: Loaded<D>; children: (d: D) => ReactNode }) {
+  const [turning, setTurning] = useState(false)
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: 6, paddingBottom: 30 }} refreshControl={<RefreshControl refreshing={turning} tintColor={C.violet} colors={[C.violet]} onRefresh={() => { setTurning(true); void q.again().finally(() => setTurning(false)) }} />}>{q.data !== undefined ? children(q.data) : q.error ? <><Note>{q.error}</Note><Button kind="light" title="Try again" onPress={() => void q.again()} /></> : <Wait />}</ScrollView>
+}
+
+const s = StyleSheet.create({
+  text: { color: C.ink, fontSize: 16, lineHeight: 22 }, bold: { fontWeight: '700' }, small: { fontSize: 14, lineHeight: 19 },
+  button: { minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  pill: { flexGrow: 1, minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: C.ink, backgroundColor: C.white, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  field: { minHeight: 50, borderWidth: 1, borderColor: C.ink, borderRadius: 13, paddingHorizontal: 14, fontSize: 16, color: C.ink, backgroundColor: C.white },
+  art: { width: 96, height: 96, borderRadius: 17, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, ring: { position: 'absolute', borderWidth: 1, borderColor: C.white, opacity: 0.4 },
+})
