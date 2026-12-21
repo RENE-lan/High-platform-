@@ -1,6 +1,6 @@
 import Constants from 'expo-constants'
 import { useSyncExternalStore } from 'react'
-import { read, write } from './files'
+import { read, write } from './store'
 
 export type School = { id: string; name: string; currency?: string; role: string; student_id: string | null }
 export type Session = { csrf: string; user?: { id: number; name: string; must_change_password: boolean } | null; schools?: School[]; student_schools?: { id: string; name: string }[] }
