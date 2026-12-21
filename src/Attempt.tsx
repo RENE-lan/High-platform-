@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState, Image, Keyboard, Pressable, ScrollView, TextInput, View , type ScrollViewInstance } from 'react-native'
+import { AppState, Image, Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { api, ApiError, day, setWriting, useApp, when, type LessonFile, type Page as List } from './api'
 import { fetched, openFile, read, write } from './files'
 import { useAct, useLoad, type Go } from './load'
@@ -101,7 +101,7 @@ function Paper({ d, onDone, leave }: { d: Data; onDone: (late?: boolean) => void
   useKeepAwake()
   const { offline } = useApp(), note = `exam-${d.id}`, [replies, setReplies] = useState<Record<string, Reply>>(() => Object.fromEntries(d.questions.filter((q) => q.choice !== null || q.text).map((q) => [q.id, q.options.length ? { question: q.id, choice: q.choice! } : { question: q.id, text: q.text }])))
   const [files] = useState(d.files), [at, setAt] = useState(0), [flags, setFlags] = useState<string[]>([]), [left, setLeft] = useState(d.seconds_left), [status, setStatus] = useState<'saved' | 'saving' | 'offline'>('saved'), [check, setCheck] = useState(false), [error, setError] = useState('')
-  const unsaved = useRef<Record<string, Reply>>({}), finishing = useRef(false), end = useRef(0), list = useRef<ScrollViewInstance>(null)
+  const unsaved = useRef<Record<string, Reply>>({}), finishing = useRef(false), end = useRef(0), list = useRef<ScrollView>(null)
   useEffect(() => { end.current = performance.now() + d.seconds_left * 1000 }, [d])  // also picks up extra time from the teacher
   useEffect(() => { void read<Record<string, Reply>>(note).then((kept) => { const mine = Object.fromEntries(Object.entries(kept ?? {}).filter(([k]) => d.questions.some((q) => q.id === k))); if (Object.keys(mine).length) { unsaved.current = { ...mine, ...unsaved.current }; setReplies((r) => ({ ...r, ...unsaved.current })) } }) }, [note])  // eslint-disable-line react-hooks/exhaustive-deps -- answers that could not be sent before
   const save = useCallback(async () => {

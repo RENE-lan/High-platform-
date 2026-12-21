@@ -1,6 +1,6 @@
 import * as Speech from 'expo-speech'
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View , type ScrollViewInstance } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { api, type Me } from './api'
 import { useAct, useLoad, type Go } from './load'
 import { Button, C, Choice, Icon, Note, T, Wait, Wrap, Wrong } from './ui'
@@ -9,7 +9,7 @@ type Message = { id: string; question: string; answer: string; waiting: boolean;
 const words = (m: Message) => m.answer || m.sources.map((x) => `${x.title}. ${x.text}`).join('\n')
 
 export function Rene({ go, ask: first = '', about = '', name }: { go: Go; ask?: string; about?: string; name: string }) {
-  const [waiting, setWaiting] = useState(false), q = useLoad<{ ai: boolean; messages: Message[] }>('tutor/', waiting ? 2500 : 0), me = useLoad<Me>('me/'), [text, setText] = useState(first), [subject, setSubject] = useState(about), [pick, setPick] = useState(false), [speaking, setSpeaking] = useState(''), act = useAct(), list = useRef<ScrollViewInstance>(null)
+  const [waiting, setWaiting] = useState(false), q = useLoad<{ ai: boolean; messages: Message[] }>('tutor/', waiting ? 2500 : 0), me = useLoad<Me>('me/'), [text, setText] = useState(first), [subject, setSubject] = useState(about), [pick, setPick] = useState(false), [speaking, setSpeaking] = useState(''), act = useAct(), list = useRef<ScrollView>(null)
   const all = q.data?.messages ?? [], last = all.at(-1), busy = act.busy || !!last?.waiting
   useEffect(() => { setWaiting(!!last?.waiting) }, [last?.waiting])
   useEffect(() => () => { void Speech.stop() }, [])
