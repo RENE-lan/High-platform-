@@ -1,4 +1,4 @@
-# Render Blueprint for the browser version of the app. Phones keep using Expo.
+# Render Blueprint for the browser version of the app, for trying it on a computer. Phones keep using Expo.
 # Free static site. /api goes on to the platform, so the browser sees one site and the sign-in works.
 services:
   - type: web
@@ -7,7 +7,7 @@ services:
     buildCommand: npm ci && npx expo export --platform web
     staticPublishPath: ./dist
     envVars:
-      - key: EXPO_PUBLIC_PLATFORM_URL
+      - key: EXPO_PUBLIC_PLATFORM_URL     # change this if the platform's address changes
         value: https://school-platform-46de.onrender.com
     routes:
       - type: rewrite

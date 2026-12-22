@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { read, write } from './store'
 
 export type School = { id: string; name: string; currency?: string; role: string; student_id: string | null }
-export type Session = { csrf: string; user?: { id: number; name: string; must_change_password: boolean } | null; schools?: School[]; student_schools?: { id: string; name: string }[] }
+export type Session = { csrf: string; user?: { id: number; name: string; must_change_password: boolean } | null; schools?: School[]; student_schools?: { id: string; name: string }[]; sms_sign_up?: boolean; sign_up_channels?: string[] }
 export type LessonFile = { id: string; name: string; size: number; ready: boolean; kind: 'video' | 'note'; url: string | null }
 export type Lesson = { id: string; subject: string; title: string; notes: string; teacher_name: string; class_name: string; files: LessonFile[]; done: boolean }
 export type Page<T> = { count: number; next: string | null; results: T[] }
@@ -19,7 +19,9 @@ export type Subject = { name: string; teachers: string[]; average: number | null
 /** The computer that showed the QR code also runs the platform, so the address is known. It can be changed on the sign-in page. */
 /** A platform on the internet (https) checks where a change comes from, like a browser would; the app says it is the platform itself. */
 export const fromSite = (server: string): Record<string, string> => /^https:\/\//i.test(server) ? { Origin: server, Referer: `${server}/` } : {}
-export const guess = () => { if (Platform.OS === 'web') return window.location.origin; const host = Constants.expoConfig?.hostUri?.split(':')[0]; return host ? `http://${host}:8082` : '' }
+export const guess = () => {
+  if (Platform.OS === 'web') return window.location.origin  // the browser version: Render sends /api on to the platform
+  const host = Constants.expoConfig?.hostUri?.split(':')[0]; return host ? `http://${host}:8082` : '' }
 
 type State = { ready: boolean; server: string; session: Session | null; offline: boolean; ended: boolean; writing: string }
 let state: State = { ready: false, server: '', session: null, offline: false, ended: false, writing: '' }
@@ -78,6 +80,12 @@ export async function signIn(body: Record<string, string>, path = 'login/') {
   const old = state.session, fresh = await api<Session>('session/')  // a security token that is still valid
   set({ session: { ...fresh, user: null } })
   try { keep(await api<Session>(path, 'POST', body)) } catch (e) { set({ session: old?.user ? old : fresh }); throw e }
+}
+/** Sign-up by SMS: the platform sends the student ID and a password to a number the school has on record. */
+export async function askSms(body: Record<string, string>) {
+  const fresh = await api<Session>('session/')
+  set({ session: { ...fresh, user: null } })
+  return api<{ detail: string; waiting?: boolean }>('register/phone/', 'POST', body)
 }
 export async function signOut() {
   await api('session/', 'DELETE')

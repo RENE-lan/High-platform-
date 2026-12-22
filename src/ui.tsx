@@ -63,3 +63,26 @@ const s = StyleSheet.create({
   field: { minHeight: 50, borderWidth: 1, borderColor: C.ink, borderRadius: 13, paddingHorizontal: 14, fontSize: 16, color: C.ink, backgroundColor: C.white },
   art: { width: 96, height: 96, borderRadius: 17, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, ring: { position: 'absolute', borderWidth: 1, borderColor: C.white, opacity: 0.4 },
 })
+
+export type ActivityProgress = { total: number; done: number; period: string; attendance: number | null; hours: number | null; next: { date: string; start: string | null; end: string | null } | null }
+const soon = (iso: string) => {
+  const d = new Date(`${iso}T00:00`), now = new Date(), days = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 864e5)
+  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`} (${d.toLocaleDateString('en-ZA', { weekday: 'long' })})`
+}
+/** One activity: sessions done out of all, attendance, hours, and the next session. */
+export function ActivityCard({ name, p, who, children }: { name: string; p: ActivityProgress; who?: string; children?: ReactNode }) {
+  const year = p.period === 'Full year', tone = year ? '#5fa833' : '#ef8f1f', pct = p.total ? Math.min(100, (100 * p.done) / p.total) : 0
+  return <View style={{ borderBottomWidth: 1, borderColor: C.line, paddingVertical: 16 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}><T bold style={{ fontSize: 19 }}>{name}</T><View style={{ backgroundColor: tone, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}><T small bold style={{ color: C.white }}>{p.period}</T></View>{!!who && <T small muted>{who}</T>}</View>
+    {p.total > 0 && <View accessible accessibilityLabel={`${p.done} of ${p.total} sessions done`} style={{ marginBottom: 14 }}>
+      <View style={{ flexDirection: 'row', marginBottom: 4 }}><View style={{ width: `${Math.min(pct, 72)}%` }} /><View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 5, paddingHorizontal: 6 }}><T small>Done: {p.done}</T></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1, height: 9, borderRadius: 5, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ width: `${pct}%`, height: 9, backgroundColor: tone }} /></View>
+        <View style={{ backgroundColor: tone, borderTopRightRadius: 6, borderBottomRightRadius: 6, paddingHorizontal: 8, paddingVertical: 2, marginLeft: -2 }}><T small bold style={{ color: C.white }}>Total: {p.total}</T></View></View></View>}
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 9, alignItems: 'center' }}><Icon name="person-circle-outline" size={32} color="#4caf50" /><View><T small muted>Attendance</T><T bold style={{ fontSize: 18 }}>{p.attendance === null ? 'Not marked' : `${p.attendance} %`}</T></View></View>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 9, alignItems: 'center' }}><Icon name="stopwatch-outline" size={32} color="#ef8f1f" /><View><T small muted>Attendance hours</T><T bold style={{ fontSize: 18 }}>{p.hours === null ? '-' : `${p.hours} ${p.hours === 1 ? 'hour' : 'hours'}`}</T></View></View></View>
+    {p.next && <View style={{ flexDirection: 'row', gap: 9, alignItems: 'center', marginTop: 12 }}><View style={{ width: 32, borderWidth: 2, borderColor: C.violet, borderRadius: 6, overflow: 'hidden', alignItems: 'center' }}><View style={{ height: 6, alignSelf: 'stretch', backgroundColor: C.violet }} /><T bold small style={{ color: C.violet }}>{Number(p.next.date.slice(8))}</T></View>
+      <View><T small muted>Next session</T><T bold>{soon(p.next.date)}{p.next.start && p.next.end ? ` ${p.next.start.slice(0, 5)} to ${p.next.end.slice(0, 5)}` : ''}</T></View></View>}
+    {children}
+  </View>
+}

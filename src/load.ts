@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, useApp } from './api'
 
-export type Name = 'exams' | 'progress' | 'subjects' | 'planner' | 'practice' | 'achievements' | 'timetable' | 'live' | 'activities' | 'announcements' | 'feedback' | 'account' | 'calendar' | 'notifications' | 'downloaded'
+export type Name = 'exams' | 'progress' | 'subjects' | 'planner' | 'practice' | 'achievements' | 'timetable' | 'live' | 'activities' | 'announcements' | 'feedback' | 'account' | 'calendar' | 'notifications' | 'downloaded' | 'week' | 'behaviour'
 export type Route = { to: 'lesson' | 'assignment' | 'attempt' | 'report'; id: string } | { to: 'subject'; name: string } | { to: 'rene'; ask?: string; subject?: string } | { to: 'practice'; subject: string } | { to: 'page'; page: Name } | { to: 'tab'; tab: 'home' | 'study' | 'rene' | 'work' }
 export type Go = (r: Route) => void
 const NAMES: Name[] = ['exams', 'progress', 'subjects', 'planner', 'practice', 'achievements', 'timetable', 'live', 'activities', 'announcements', 'feedback', 'account', 'calendar']

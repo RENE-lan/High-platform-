@@ -45,3 +45,10 @@ Stop with Ctrl+C.
 | `src/Work.tsx`, `src/Rene.tsx` | Assignments, Ask Rene |
 | `src/Learning.tsx`, `src/School.tsx` | Subjects, progress, planner, practice; timetable, calendar, activities, account |
 | `src/api.ts`, `src/files.ts`, `src/ui.tsx` | Connection, files, the look |
+
+## Browser version on Render (for trying it on a computer)
+
+`render.yaml` makes a free Render static site from this repository: New > Blueprint > pick it > Apply.
+Its `/api` is passed on to the platform, so sign-in works. On the platform (Render > school-platform >
+Environment) add the app's address to `CSRF_TRUSTED_ORIGINS` and its host to `ALLOWED_HOSTS`.
+In a browser, lessons cannot be downloaded and tests are not locked: use the phone app for those.

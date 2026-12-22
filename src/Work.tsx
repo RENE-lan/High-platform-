@@ -2,21 +2,14 @@ import { getDocumentAsync } from 'expo-document-picker'
 import { launchCameraAsync, requestCameraPermissionsAsync } from 'expo-image-picker'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TextInput, View } from 'react-native'
-import { api, fromNow, when, type LessonFile, type Page as List } from './api'
+import { api, fromNow, when, type LessonFile } from './api'
 import { openFile, upload } from './files'
 import { useAct, useLoad, type Go } from './load'
-import { Badge, Bar, Box, Button, C, H, Icon, Line, Page, sure, T, Wrap, Wrong } from './ui'
+import { Bar, Box, Button, C, Icon, Page, sure, T, Wrap, Wrong } from './ui'
 
 type Mine = { id: string; text: string; submitted_at: string | null; awarded: string | null; feedback: string; late: boolean; files: LessonFile[] }
 type Assignment = { id: string; subject: string; title: string; instructions: string; lesson: string | null; lesson_title: string; due_at: string; marks: number; allow_late: boolean; teacher_name: string; mine: Mine | null }
-const past = (a: Assignment) => Date.parse(a.due_at) < Date.now(), group = (a: Assignment) => a.mine?.submitted_at ? 'Done' : past(a) ? 'Missing' : 'To do', percent = (a: Assignment) => Math.round((100 * Number(a.mine!.awarded)) / a.marks)
-
-export function Assignments({ go }: { go: Go }) {
-  const [page, setPage] = useState(1), q = useLoad<List<Assignment>>(`assignments/?page=${page}`)
-  return <Page q={q}>{(d) => d.count === 0 ? <T muted>Your teachers have not set any assignments yet.</T> : <>{(['Missing', 'To do', 'Done'] as const).map((g) => { const rows = d.results.filter((a) => group(a) === g); return rows.length > 0 && <View key={g}><H>{g}</H><Box pad={14}>{rows.map((a, i) => <Line key={a.id} first={i === 0} title={a.title} sub={`${a.subject}. Due ${when(a.due_at)}, ${fromNow(a.due_at)}`} onPress={() => go({ to: 'assignment', id: a.id })}
-    right={a.mine?.awarded != null ? <T bold style={{ fontSize: 18 }}>{percent(a)}%</T> : <Badge text={a.mine?.submitted_at ? a.mine.late ? 'handed in late' : 'handed in' : g === 'Missing' ? 'missing' : a.mine ? 'started' : 'to do'} tone={a.mine?.submitted_at ? a.mine.late ? 'warn' : 'good' : g === 'Missing' ? 'bad' : 'plain'} />} />)}</Box></View> })}
-    {(page > 1 || !!d.next) && <Wrap><Button kind="light" title="Newer" disabled={page === 1} onPress={() => setPage(page - 1)} /><Button kind="light" title="Older" disabled={!d.next} onPress={() => setPage(page + 1)} /></Wrap>}</>}</Page>
-}
+const past = (a: Assignment) => Date.parse(a.due_at) < Date.now(), percent = (a: Assignment) => Math.round((100 * Number(a.mine!.awarded)) / a.marks)
 
 export function AssignmentPage({ id, go }: { id: string; go: Go }) {
   const q = useLoad<Assignment>(`assignments/${id}/`)
