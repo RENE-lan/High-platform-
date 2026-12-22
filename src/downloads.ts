@@ -1,5 +1,6 @@
 /** Lessons kept on this phone. They belong to one person, and signing out deletes them. */
 import { useSyncExternalStore } from 'react'
+import { Platform } from 'react-native'
 import { api, ApiError, now, type Lesson, type LessonFile } from './api'
 import { append, dropAll, dropFolder, fileAt, freeSpace, makeFolder, read, sizeNow, write } from './files'
 
@@ -25,6 +26,7 @@ export async function loadSaved() { if (!all.length) all = await read<Saved[]>('
 
 export async function save(id: string) {
   if (id in state.jobs) return
+  if (Platform.OS === 'web') { set({ problems: { ...state.problems, [id]: 'Downloads work in the phone app only.' } }); return }
   stopped.delete(id)
   set({ jobs: { ...state.jobs, [id]: 0 }, problems: without(state.problems, id) })
   try {

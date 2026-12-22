@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import Constants from 'expo-constants'
 import { useSyncExternalStore } from 'react'
 import { read, write } from './store'
@@ -18,7 +19,7 @@ export type Subject = { name: string; teachers: string[]; average: number | null
 /** The computer that showed the QR code also runs the platform, so the address is known. It can be changed on the sign-in page. */
 /** A platform on the internet (https) checks where a change comes from, like a browser would; the app says it is the platform itself. */
 export const fromSite = (server: string): Record<string, string> => /^https:\/\//i.test(server) ? { Origin: server, Referer: `${server}/` } : {}
-export const guess = () => { const host = Constants.expoConfig?.hostUri?.split(':')[0]; return host ? `http://${host}:8082` : '' }
+export const guess = () => { if (Platform.OS === 'web') return window.location.origin; const host = Constants.expoConfig?.hostUri?.split(':')[0]; return host ? `http://${host}:8082` : '' }
 
 type State = { ready: boolean; server: string; session: Session | null; offline: boolean; ended: boolean; writing: string }
 let state: State = { ready: false, server: '', session: null, offline: false, ended: false, writing: '' }

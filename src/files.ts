@@ -1,5 +1,6 @@
 import { Directory, File, FileMode, Paths } from 'expo-file-system'
 import { shareAsync } from 'expo-sharing'
+import { Linking, Platform } from 'react-native'
 import { api, ApiError, now, fromSite } from './api'
 
 export { read, write } from './store'
@@ -23,19 +24,21 @@ export function append(f: File, bytes: Uint8Array) {
 export async function fetched(url: string, name: string) {
   const res = await fetch(`${now().server}${url}`, { credentials: 'include' }).catch(() => null)
   if (!res?.ok) throw new Error('This file could not be opened. Check your connection and try again.')
+  if (Platform.OS === 'web') return URL.createObjectURL(await res.blob())
   const to = new File(Paths.cache, `${url.length}-${url.slice(-9).replace(/\W/g, '')}-${name.replace(/[^\w.-]/g, '_')}`)
   if (to.exists) to.delete()
   to.create()
   to.writeSync(new Uint8Array(await res.arrayBuffer()))
   return to.uri
 }
-export async function openFile(url: string, name: string) { await shareAsync(await fetched(url, name), { dialogTitle: name }) }
+export async function openFile(url: string, name: string) { if (Platform.OS === 'web') { await Linking.openURL(await fetched(url, name)); return }; await shareAsync(await fetched(url, name), { dialogTitle: name }) }
 
 /** Sends a file in pieces. After a dropped connection it asks the platform where to continue. */
 export async function upload(parent: string, uri: string, name: string, onProgress: (part: number) => void) {
-  const file = new File(uri), size = file.size ?? 0
+  const web = Platform.OS === 'web' ? new Uint8Array(await (await fetch(uri)).arrayBuffer()) : null
+  const file = new File(uri), size = web ? web.length : file.size ?? 0
   if (!size) throw new Error('This file is empty or could not be read.')
-  const { id, chunk } = await api<{ id: string; chunk: number }>(`${parent}/files/`, 'POST', { name, size }), piece = Math.min(chunk, 1024 * 1024), h = file.open(FileMode.ReadOnly)
+  const { id, chunk } = await api<{ id: string; chunk: number }>(`${parent}/files/`, 'POST', { name, size }), piece = Math.min(chunk, 1024 * 1024), h = web ? { offset: 0, readBytesSync(n: number) { return web.slice(this.offset, this.offset + n) }, close() {} } : file.open(FileMode.ReadOnly)
   try {
     for (let sent = 0, failed = 0; sent < size;) {
       try {

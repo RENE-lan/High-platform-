@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.1.1",
     "expo": "~58.0.0",
     "expo-constants": "~58.0.16",
@@ -18,9 +19,11 @@
     "expo-video": "~58.0.14",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
+    "react-dom": "^19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-svg": "^15.16.0",
+    "react-native-web": "^0.21.4",
     "react-native-webview": "^14.0.1"
   },
   "devDependencies": {
