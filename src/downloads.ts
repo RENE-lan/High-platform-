@@ -31,6 +31,7 @@ export async function save(id: string) {
   set({ jobs: { ...state.jobs, [id]: 0 }, problems: without(state.problems, id) })
   try {
     const lesson = await api<Lesson>(`lessons/${id}/`), files = filesOf(lesson), total = sizeOf(lesson), user = me(), key = `${user}-${id}`
+    if (lesson.downloadable === false) throw new ApiError('Your school lets you read this only while you are connected.', 403)
     if (freeSpace() < total + 50e6) throw new ApiError(`Not enough space on this phone. This lesson needs ${sizeText(total)}.`, -1)
     makeFolder(key)
     const old = all.find((s) => s.id === id && s.user === user)
@@ -91,6 +92,7 @@ export async function check() {
     if (!s.ready || s.id in state.jobs) continue
     try {
       const fresh = await api<Lesson>(`lessons/${s.id}/`), ids = (l: Lesson) => filesOf(l).map((f) => f.id).sort().join()
+      if (fresh.downloadable === false) { remove(s.id); set({ gone: [...state.gone, s.lesson.title] }); continue }
       if (all.some((x) => x.id === s.id && x.at === s.at)) put({ ...s, stale: ids(fresh) !== ids(s.lesson), lesson: { ...fresh, files: s.lesson.files } })
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 404) return

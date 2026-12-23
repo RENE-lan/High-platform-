@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, useApp } from './api'
 
 export type Name = 'exams' | 'progress' | 'subjects' | 'planner' | 'practice' | 'achievements' | 'timetable' | 'live' | 'activities' | 'announcements' | 'feedback' | 'account' | 'calendar' | 'notifications' | 'downloaded' | 'week' | 'behaviour'
-export type Route = { to: 'lesson' | 'assignment' | 'attempt' | 'report'; id: string } | { to: 'subject'; name: string } | { to: 'rene'; ask?: string; subject?: string } | { to: 'practice'; subject: string } | { to: 'page'; page: Name } | { to: 'tab'; tab: 'home' | 'study' | 'rene' | 'work' }
+export type Route = { to: 'lesson' | 'assignment' | 'attempt' | 'report'; id: string } | { to: 'subject'; name: string } | { to: 'rene'; ask?: string; subject?: string } | { to: 'practice'; subject: string } | { to: 'notice'; id: string } | { to: 'page'; page: Name; at?: string } | { to: 'tab'; tab: 'home' | 'study' | 'rene' | 'work' }
 export type Go = (r: Route) => void
 const NAMES: Name[] = ['exams', 'progress', 'subjects', 'planner', 'practice', 'achievements', 'timetable', 'live', 'activities', 'announcements', 'feedback', 'account', 'calendar']
 
@@ -10,6 +10,8 @@ const NAMES: Name[] = ['exams', 'progress', 'subjects', 'planner', 'practice', '
 export function screenFor(link: string | null): Route | null {
   const [, first = '', id = ''] = (link ?? '').split('?')[0].split('/')
   if (!link || link === '/') return { to: 'tab', tab: 'home' }
+  const about = /[?&]subject=([^&]+)/.exec(link)
+  if (first === 'practice' && about) return { to: 'practice', subject: decodeURIComponent(about[1]) }
   if (id && first === 'lessons') return { to: 'lesson', id }
   if (id && first === 'assignments') return { to: 'assignment', id }
   if (id && first === 'attempts') return { to: 'attempt', id }
@@ -18,7 +20,10 @@ export function screenFor(link: string | null): Route | null {
   if (first === 'lessons') return { to: 'tab', tab: 'study' }
   if (first === 'assignments') return { to: 'tab', tab: 'work' }
   if (first === 'rene') return { to: 'tab', tab: 'rene' }
-  return NAMES.includes(first as Name) ? { to: 'page', page: first as Name } : null
+  const asked = (k: string) => new RegExp(`[?&]${k}=([\\w-]+)`).exec(link)?.[1]
+  if (first === 'announcements' && asked('id')) return { to: 'notice', id: asked('id')! }
+  if (first === 'certificates') return { to: 'page', page: 'achievements' }
+  return NAMES.includes(first as Name) ? { to: 'page', page: first as Name, at: asked('week') ?? asked('day') } : null
 }
 
 /** Reads one address of the platform, again when the connection returns, and every few seconds if asked. */

@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Svg, { Circle, Polyline } from 'react-native-svg'
-import { api, day, fromNow, when, type LessonFile, type Me, type Page as List, type Subject } from './api'
-import { openFile } from './files'
+import { api, day, fromNow, type Me, type Subject } from './api'
 import { useAct, useLoad, type Go, type Route } from './load'
-import { Badge, Bar, Box, Button, C, Choice, Field, Icon, Line, Page, T, Wrap, Wrong, band, subjectIcon, type IconName } from './ui'
+import { Badge, Bar, Box, Button, C, Field, Icon, Line, Page, T, Wrap, Wrong, band } from './ui'
+import { SubjectPic } from './Pic'
 
 /* ------------------------------------------------------------------ shared */
 
@@ -32,63 +32,13 @@ const Spark = ({ values }: { values: number[] }) => {
   const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1
   return <Svg width={84} height={30}><Polyline points={values.map((v, i) => `${(i / (values.length - 1)) * 80 + 2},${28 - ((v - lo) / span) * 24}`).join(' ')} fill="none" stroke={C.white} strokeWidth="2" /></Svg>
 }
-const Stat = ({ label, value, note, icon, onPress }: { label: string; value: string; note: string; icon: IconName; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ width: '48.5%', borderWidth: 1, borderColor: C.line, backgroundColor: C.white, borderRadius: 18, padding: 13, opacity: pressed ? 0.7 : 1 })}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Icon name={icon} size={18} color={C.violet} /><T small muted>{label}</T></View>
-    <T bold style={{ fontSize: 24, lineHeight: 31 }}>{value}</T><T small muted numberOfLines={1}>{note}</T></Pressable>
-)
 const DateTile = ({ d }: { d: string }) => <View style={{ width: 46, alignItems: 'center', backgroundColor: C.canvas, borderRadius: 12, paddingVertical: 4 }}><T small muted style={{ fontSize: 11, lineHeight: 14 }}>{day(d, { month: 'short' }).toUpperCase()}</T><T bold style={{ fontSize: 17 }}>{day(d, { day: 'numeric' })}</T></View>
 const AiTag = () => <View style={{ backgroundColor: '#fdf2da', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 }}><T bold style={{ fontSize: 11, lineHeight: 16, color: '#8f4a00' }}>AI</T></View>
 
-/* --------------------------------------------------------------- Timetable */
+/* ------------------------------------- My Courses, My Plan */
 
-type Slot = { id: string; weekday: number; start: string; end: string; subject: string; teacher_name: string; room: string }
-type Row = { kind: 'lesson'; n: number; s: Slot } | { kind: 'break'; label: string; start: string; end: string }
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
-const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
-function rows(slots: Slot[]): Row[] {
-  const list = [...slots].sort((a, b) => a.start.localeCompare(b.start)), out: Row[] = []
-  const gaps = list.slice(1).map((s, i) => ({ start: list[i]!.end, end: s.start, at: i })).filter((g) => mins(g.end) - mins(g.start) >= 15)
-  const lunch = gaps.filter((g) => mins(g.end) >= 12 * 60).sort((a, b) => (mins(b.end) - mins(b.start)) - (mins(a.end) - mins(a.start)))[0]
-  list.forEach((s, i) => { out.push({ kind: 'lesson', n: i + 1, s }); const g = gaps.find((x) => x.at === i); if (g) out.push({ kind: 'break', label: g === lunch ? 'Lunch' : 'Break', start: g.start, end: g.end }) })
-  return out
-}
-
-export function MyTimetable({ go }: { go: Go }) {
-  const wd = (new Date().getDay() + 6) % 7, [on, setOn] = useState(wd < 5 ? wd : 0), q = useLoad<Slot[]>('timetable/'), me = useLoad<MeMore>('me/'), work = useLoad<{ pending: number; overdue: number }>('assignments/mine/')
-  const m = me.data, nowMin = new Date().getHours() * 60 + new Date().getMinutes()
-  return <Page q={q}>{(all) => <>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9, marginBottom: 16 }}>
-      <Stat label="Subjects" value={m ? String(m.subjects.length) : '--'} note={m ? `Class ${m.class_name}` : ''} icon="library-outline" onPress={() => go({ to: 'page', page: 'subjects' })} />
-      <Stat label="Attendance" value={m?.attendance != null ? `${m.attendance}%` : '--'} note={m?.period ? `${m.period.present} of ${m.period.days} days` : 'This term'} icon="calendar-outline" onPress={() => go({ to: 'page', page: 'progress' })} />
-      <Stat label="Assignments" value={work.data ? String(work.data.pending) : '--'} note={work.data?.overdue ? `to do, ${work.data.overdue} overdue` : 'to do'} icon="clipboard-outline" onPress={() => go({ to: 'tab', tab: 'work' })} />
-      <Stat label="Average" value={m?.average != null ? `${m.average}%` : '--'} note={m?.average_change ? `${m.average_change > 0 ? '+' : ''}${m.average_change} in 30 days` : 'All subjects'} icon="trending-up-outline" onPress={() => go({ to: 'page', page: 'progress' })} />
-    </View>
-    <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>{DAYS.map((d, i) => <Pressable key={d} accessibilityRole="tab" accessibilityState={{ selected: on === i }} onPress={() => setOn(i)} style={{ flex: 1, minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on === i ? C.violet : C.canvas }}>
-      <T bold style={{ color: on === i ? C.white : C.ink }}>{d}</T>{i === wd && <T small style={{ fontSize: 11, lineHeight: 14, color: on === i ? C.white : C.muted }}>Today</T>}</Pressable>)}</View>
-    <Box pad={0}>{rows(all.filter((s) => s.weekday === on)).map((r, i) => r.kind === 'break'
-      ? <View key={r.start} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15, paddingVertical: 10, backgroundColor: C.canvas, borderTopWidth: i ? 1 : 0, borderColor: C.line }}><Icon name={r.label === 'Lunch' ? 'restaurant-outline' : 'cafe-outline'} size={18} color={C.muted} /><T bold small style={{ flex: 1 }}>{r.label}</T><T small muted>{r.start.slice(0, 5)} - {r.end.slice(0, 5)}</T></View>
-      : <View key={r.s.id} style={{ flexDirection: 'row', gap: 12, padding: 15, borderTopWidth: i ? 1 : 0, borderColor: C.line, backgroundColor: on === wd && nowMin >= mins(r.s.start) && nowMin < mins(r.s.end) ? C.blue : C.white }}>
-        <View style={{ width: 58 }}><T bold>P{r.n}</T><T small muted>{r.s.start.slice(0, 5)}</T><T small muted>{r.s.end.slice(0, 5)}</T></View>
-        <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: C.canvas, alignItems: 'center', justifyContent: 'center' }}><Icon name={subjectIcon(r.s.subject)} /></View>
-        <View style={{ flex: 1 }}><T bold>{r.s.subject}</T><T small muted>{r.s.teacher_name || 'Teacher not set'}</T><T small muted>{r.s.room || 'Room not set'}</T></View></View>)}
-      {all.filter((s) => s.weekday === on).length === 0 && <T muted style={{ padding: 15 }}>No lessons on this day.</T>}</Box>
-    {!!m?.coming.length && <Box title="Upcoming assessments">{m.coming.slice(0, 4).map((n, i) => <Pressable key={n.id} accessibilityRole="button" onPress={() => go(nextRoute(n))} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
-      <DateTile d={n.at} /><View style={{ flex: 1 }}><T bold numberOfLines={1}>{n.title}</T><T small muted>{n.subject}</T></View><Badge text={n.kind === 'test' ? 'Test' : 'Assignment'} tone={n.kind === 'test' ? 'bad' : 'warn'} /></Pressable>)}</Box>}
-    {!!m && <Box title="Learning progress"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 }}><Ring part={(m.average ?? 0) / 100} size={84}><T bold style={{ fontSize: 18 }}>{m.average == null ? '--' : `${Math.round(m.average)}%`}</T></Ring>
-      <T small muted style={{ flex: 1 }}>{m.struggling?.length ? `${m.struggling.join(' and ')} need${m.struggling.length === 1 ? 's' : ''} attention.` : 'You are on track in every subject.'}</T></View>
-      {m.subjects.filter((s) => s.average != null).map((s) => <View key={s.name} style={{ marginBottom: 10 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}><T small>{s.name}</T><T small bold style={{ color: band(s.average!, s.pass_mark) }}>{s.average}%</T></View><Bar value={s.average!} color={s.average! < s.pass_mark ? C.bad : C.violet} /></View>)}</Box>}
-    <Box color={C.ink}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Icon name="chatbubble-ellipses-outline" color={C.white} /><T bold style={{ color: C.white, fontSize: 18 }}>Ask Rene</T><AiTag /></View>
-      <T style={{ color: C.white, marginBottom: 12 }}>{m?.struggling?.length ? `Stuck on ${m.struggling[0]}? Rene explains it step by step.` : 'Your study copilot. Ask about any lesson.'}</T>
-      <Button kind="violet" icon="arrow-forward" title="Ask Rene" onPress={() => go({ to: 'rene', subject: m?.struggling?.[0] })} /></Box>
-  </>}</Page>
-}
-
-/* ------------------------------------- My Courses, My Plan, Announcements */
-
-export function Centre({ tab: first, go }: { tab: 'courses' | 'plan' | 'news'; go: Go }) {
-  const [tab, setTab] = useState(first), me = useLoad<MeMore>('me/'), news = useLoad<List<News>>('announcements/?page=1')
-  const unread = news.data?.results.filter((n) => !n.read).length ?? 0
+export function Centre({ tab: first, go }: { tab: 'courses' | 'plan'; go: Go }) {
+  const [tab, setTab] = useState(first), me = useLoad<MeMore>('me/')
   return <Page q={me}>{(d) => <>
     <View style={{ backgroundColor: C.ink, borderRadius: 22, padding: 16, marginBottom: 12, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: '#2b2b33', alignItems: 'center', justifyContent: 'center' }}><T bold style={{ color: C.white, fontSize: 18 }}>{initials(d.name)}</T></View>
@@ -96,9 +46,9 @@ export function Centre({ tab: first, go }: { tab: 'courses' | 'plan' | 'news'; g
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#24242b', borderRadius: 16, padding: 12 }}><View style={{ flex: 1 }}><T small style={{ color: '#c9ccd4' }}>Overall average</T><T bold style={{ color: C.white, fontSize: 26, lineHeight: 33 }}>{d.average == null ? 'None yet' : `${d.average}%`}</T></View>
         <View style={{ alignItems: 'flex-end', gap: 4 }}><Spark values={d.average_history ?? []} />{d.average_change != null && <T small bold style={{ color: d.average_change < 0 ? '#ffb4c0' : '#a7e9c6' }}>{d.average_change > 0 ? '+' : ''}{d.average_change} points</T>}</View></View></View>
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, backgroundColor: C.canvas, borderRadius: 16, padding: 4, marginBottom: 14 }}>
-      {([['courses', 'Courses'], ['plan', 'Plan'], ['news', 'News']] as const).map(([k, label]) => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={{ flex: 1, minHeight: 44, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? C.violet : 'transparent' }}>
-        <T bold style={{ color: tab === k ? C.white : C.ink }}>{label}</T>{k === 'news' && unread > 0 && <View style={{ minWidth: 20, borderRadius: 10, backgroundColor: tab === k ? C.white : C.violet, paddingHorizontal: 5 }}><T small bold style={{ textAlign: 'center', color: tab === k ? C.violet : C.white, fontSize: 12 }}>{unread}</T></View>}</Pressable>)}</View>
-    {tab === 'courses' ? <Courses d={d} go={go} /> : tab === 'plan' ? <Plan go={go} /> : <News again={news.again} />}
+      {([['courses', 'Courses'], ['plan', 'Plan']] as const).map(([k, label]) => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={{ flex: 1, minHeight: 44, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? C.violet : 'transparent' }}>
+        <T bold style={{ color: tab === k ? C.white : C.ink }}>{label}</T></Pressable>)}</View>
+    {tab === 'courses' ? <Courses d={d} go={go} /> : <Plan go={go} />}
   </>}</Page>
 }
 
@@ -107,8 +57,9 @@ function Courses({ d, go }: { d: MeMore; go: Go }) {
   const warn = (s: Course) => !!s.declining || (s.average != null && s.average < s.pass_mark)
   return <>{!!d.struggling?.length && <Box color={C.blue}><T><T bold>Rene: </T>{d.struggling.join(' and ')} need{d.struggling.length === 1 ? 's' : ''} attention. Your plan has extra practice.</T></Box>}
     {[...d.subjects].sort((a, b) => Number(warn(b)) - Number(warn(a)) || a.name.localeCompare(b.name)).map((s) => { const h = s.history, trend = h.length >= 2 ? Math.round((h[h.length - 1]! - h[h.length - 2]!) * 10) / 10 : null, part = s.lessons ? Math.round((100 * (s.lessons_done ?? 0)) / s.lessons) : 0
-      return <View key={s.name} style={{ borderWidth: warn(s) ? 1.5 : 1, borderColor: warn(s) ? '#f1b9c1' : C.line, borderRadius: 20, padding: 15, marginBottom: 12, backgroundColor: C.white }}>
-        <Pressable accessibilityRole="button" onPress={() => go({ to: 'subject', name: s.name })} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.canvas, alignItems: 'center', justifyContent: 'center' }}><Icon name={subjectIcon(s.name)} /></View>
+      return <View key={s.name} style={{ borderWidth: warn(s) ? 1.5 : 1, borderColor: warn(s) ? '#f1b9c1' : C.line, borderRadius: 20, padding: 15, marginBottom: 12, backgroundColor: C.white, overflow: 'hidden' }}>
+        <View style={{ marginHorizontal: -15, marginTop: -15, marginBottom: 13 }}><SubjectPic subject={s.name} height={128} radius={0} /></View>
+        <Pressable accessibilityRole="button" onPress={() => go({ to: 'subject', name: s.name })} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <View style={{ flex: 1 }}><T bold style={{ fontSize: 17 }}>{s.name}</T><T small muted numberOfLines={1}>{s.teachers.join(', ') || 'Teacher not set yet'}</T></View>
           <View style={{ alignItems: 'flex-end' }}><T bold style={{ fontSize: 21, lineHeight: 27, color: s.average == null ? C.muted : band(s.average, s.pass_mark) }}>{s.average == null ? '--' : `${s.average}%`}</T>{trend !== null && <T small bold style={{ color: trend < 0 ? C.bad : trend > 0 ? C.good : C.muted }}>{trend > 0 ? 'up ' : trend < 0 ? 'down ' : ''}{Math.abs(trend)}</T>}</View></Pressable>
         {warn(s) && <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fde8ea', borderRadius: 12, padding: 10, marginTop: 12 }}><Icon name="trending-down-outline" size={18} color={C.bad} /><T small style={{ flex: 1, color: C.bad }}>{s.average != null && s.average < s.pass_mark ? `Below the pass mark of ${s.pass_mark}%.` : 'Your marks are going down.'}{s.declining && h.length >= 3 ? ` Last results: ${h.slice(-3).map((x) => `${Math.round(x)}%`).join(', ')}.` : ''} Rene added extra practice to your plan.</T></View>}
@@ -157,33 +108,6 @@ function Goals({ d, done }: { d: Overview; done: () => void }) {
     <Wrong text={act.error} /><Button kind="violet" title="Save goals" busy={act.busy} onPress={() => void act.run(async () => { await api('planner/goal/', 'POST', { weekly_minutes: Number(minutes), targets: Object.fromEntries(Object.entries(targets).filter(([, v]) => v).map(([k, v]) => [k, Number(v)])) }); done() })} /></View>
 }
 
-type News = { id: string; title: string; body: string; author_name: string; created_at: string; class_name: string; needs_reply: boolean; confirmed: boolean; category: string; category_name: string; grades: number[]; read: boolean; files: LessonFile[] }
-const KINDS: [string, string, IconName, string][] = [['', 'All', 'megaphone-outline', C.violet], ['notice', 'Notices', 'megaphone-outline', C.violet], ['emergency', 'Emergency', 'warning-outline', C.bad], ['exam', 'Exams', 'document-text-outline', '#5b3fc4'],
-  ['event', 'Events', 'calendar-outline', '#8f4a00'], ['sport', 'Sport', 'trophy-outline', C.good], ['transport', 'Transport', 'bus-outline', '#12626e'], ['teacher', 'Teachers', 'person-outline', '#11677a']]
-
-function News({ again }: { again: () => Promise<void> }) {
-  const [kind, setKind] = useState(''), [open, setOpen] = useState(''), q = useLoad<List<News>>(`announcements/?page=1${kind && `&category=${kind}`}`), act = useAct()
-  const reload = async () => { await q.again(); await again() }
-  const read = (n: News) => { setOpen(open === n.id ? '' : n.id); if (!n.read) void act.run(async () => { await api(`announcements/${n.id}/read/`, 'POST'); await reload() }) }
-  const alarm = q.data?.results.find((n) => n.category === 'emergency' && !n.read), unread = q.data?.results.filter((n) => !n.read).length ?? 0
-  return <>
-    {alarm && <Pressable accessibilityRole="button" onPress={() => read(alarm)} style={{ flexDirection: 'row', gap: 10, backgroundColor: C.bad, borderRadius: 18, padding: 14, marginBottom: 12 }}><Icon name="warning-outline" color={C.white} /><View style={{ flex: 1 }}><T bold style={{ color: C.white }}>Emergency: {alarm.title}</T><T small numberOfLines={2} style={{ color: C.white }}>{alarm.body}</T></View></Pressable>}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingBottom: 12 }}>{KINDS.map(([k, label]) => <Choice key={k || 'all'} title={label} on={kind === k} onPress={() => setKind(k)} />)}</ScrollView>
-    {unread > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><T muted style={{ flex: 1 }}>{unread} unread</T><Button kind="light" icon="checkmark-done-outline" title="Mark all as read" busy={act.busy} onPress={() => void act.run(async () => { await api('announcements/read-all/', 'POST'); await reload() })} /></View>}
-    <Wrong text={act.error || q.error} />
-    {q.data?.results.length === 0 && <T muted>No announcements here yet.</T>}
-    {q.data?.results.map((n) => { const [, label, icon, color] = KINDS.find((x) => x[0] === n.category) ?? KINDS[1]!, isOpen = open === n.id
-      return <View key={n.id} style={{ borderWidth: 1, borderColor: C.line, backgroundColor: n.read ? C.white : '#f4f1fe', borderRadius: 18, marginBottom: 10 }}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => read(n)} style={{ flexDirection: 'row', gap: 11, padding: 14 }}><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.canvas, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} color={color} /></View>
-          <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}><T bold>{n.title}</T>{!n.read && <Badge text="New" tone="bad" />}{n.files.length > 0 && <Icon name="attach-outline" size={17} color={C.muted} />}</View>
-            <T small muted>{label}, {n.author_name}, {when(n.created_at)}</T>{!isOpen && <T small numberOfLines={1} style={{ marginTop: 3 }}>{n.body}</T>}</View><Icon name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} /></Pressable>
-        {isOpen && <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 9 }}><T>{n.body}</T>
-          {n.files.filter((f) => f.ready).map((f) => <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`Open ${f.name}`} onPress={() => void act.run(() => openFile(f.url!, f.name))} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 11 }}><Icon name="document-attach-outline" /><T style={{ flex: 1 }} numberOfLines={1}>{f.name}</T><Icon name="download-outline" color={C.violet} /></Pressable>)}
-          {n.needs_reply && (n.confirmed ? <T bold style={{ color: C.good }}>You confirmed this</T> : <Button kind="violet" icon="checkmark" title="I have read this" busy={act.busy} onPress={() => void act.run(async () => { await api(`announcements/${n.id}/confirm/`, 'POST'); await reload() })} />)}</View>}
-      </View> })}
-  </>
-}
-
 /* ------------------------------------------------------------- Assignments */
 
 type State = 'pending' | 'overdue' | 'submitted' | 'late' | 'marked'
@@ -205,14 +129,8 @@ export function MyAssignments({ go }: { go: Go }) {
         <T small style={{ marginBottom: 10 }}>{weak ? `Your ${weak.name} average is ${weak.average}%. A short practice before "${next.title}" will help.` : `Start "${next.title}" early and split it into two short sessions.`}</T>
         <Button kind="light" icon="locate-outline" title={`Practise ${weak?.name ?? next.subject}`} onPress={() => go({ to: 'practice', subject: weak?.name ?? next.subject })} /></Box>}
       {list.length === 0 ? <T muted>{d.total === 0 ? 'No assignments yet.' : 'Nothing here.'}</T> : <Box pad={14}>{list.map((a, i) => <Pressable key={a.id} accessibilityRole="button" onPress={() => go({ to: 'assignment', id: a.id })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderColor: C.line, opacity: pressed ? 0.6 : 1 })}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.canvas, alignItems: 'center', justifyContent: 'center' }}><Icon name={subjectIcon(a.subject)} /></View>
+        <SubjectPic subject={a.subject} size={44} radius={12} />
         <View style={{ flex: 1 }}><T bold numberOfLines={1}>{a.title}</T><T small muted numberOfLines={1}>{a.subject}. Due {day(a.due_at, { day: 'numeric', month: 'short' })}{finished(a.state) ? '' : `, ${fromNow(a.due_at)}`}</T></View>
         <Badge text={a.state === 'marked' && a.awarded != null ? `${Math.round((100 * Number(a.awarded)) / a.marks)}%` : STATE[a.state][0]} tone={STATE[a.state][1]} /></Pressable>)}</Box>}
     </> }}</Page>
-}
-
-/** The announcements on their own, for parents. They see the ones for their children's grades and classes. */
-export function NewsPage() {
-  const q = useLoad<List<News>>('announcements/?page=1')
-  return <Page q={q}>{() => <News again={q.again} />}</Page>
 }

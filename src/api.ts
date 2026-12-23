@@ -5,13 +5,13 @@ import { read, write } from './store'
 
 export type School = { id: string; name: string; currency?: string; role: string; student_id: string | null }
 export type Session = { csrf: string; user?: { id: number; name: string; must_change_password: boolean } | null; schools?: School[]; student_schools?: { id: string; name: string }[]; sms_sign_up?: boolean; sign_up_channels?: string[] }
-export type LessonFile = { id: string; name: string; size: number; ready: boolean; kind: 'video' | 'note'; url: string | null }
-export type Lesson = { id: string; subject: string; title: string; notes: string; teacher_name: string; class_name: string; files: LessonFile[]; done: boolean }
+export type LessonFile = { id: string; name: string; size: number; ready: boolean; kind: 'video' | 'audio' | 'note'; url: string | null }
+export type Lesson = { id: string; subject: string; title: string; notes: string; teacher_name: string; class_name: string; files: LessonFile[]; done: boolean; kind?: 'lesson' | 'textbook'; author?: string; downloadable?: boolean; shelf?: { starred: boolean; percent: number | null } | null }
 export type Page<T> = { count: number; next: string | null; results: T[] }
 export type Me = {
-  name: string; class_name: string; average: number | null; attendance: number | null; to_do_count: number; missing: number
+  name: string; class_name: string; average: number | null; attendance: number | null; to_do_count: number; to_do?: { id: string; title: string; subject: string; due_at: string }[]; missing: number
   student_id: string; photo: string | null; photo_waiting: string | null; card: string; feedback_due: number; period: { name: string; days: number; present: number }
-  subjects: Subject[]; next_exam: { id: string; title: string; subject: string; opens_at: string; closes_at: string } | null
+  subjects: Subject[]; next_action?: { title: string; text: string; minutes: number; label: string; link: string } | null; next_exam: { id: string; title: string; subject: string; opens_at: string; closes_at: string } | null
 }
 export type Next = { kind: 'test' | 'assignment'; id: string; title: string; subject: string; at: string; open?: boolean }
 export type Subject = { name: string; teachers: string[]; average: number | null; pass_mark: number; status: string; reason: string; history: number[]; next: Next | null; weak_topic: { topic: string } | null }
@@ -81,12 +81,14 @@ export async function signIn(body: Record<string, string>, path = 'login/') {
   set({ session: { ...fresh, user: null } })
   try { keep(await api<Session>(path, 'POST', body)) } catch (e) { set({ session: old?.user ? old : fresh }); throw e }
 }
-/** Sign-up by SMS: the platform sends the student ID and a password to a number the school has on record. */
-export async function askSms(body: Record<string, string>) {
-  const fresh = await api<Session>('session/')
+export type Joined = Session & { student_id: string }
+/** A new student. The answer is a signed-in session; enter() opens the app with it, after the student has seen the ID. */
+export async function joinNew(body: Record<string, string>) {
+  const old = state.session, fresh = await api<Session>('session/')
   set({ session: { ...fresh, user: null } })
-  return api<{ detail: string; waiting?: boolean }>('register/phone/', 'POST', body)
+  try { return await api<Joined>('register/phone/', 'POST', body) } catch (e) { set({ session: old?.user ? { ...old, csrf: fresh.csrf, student_schools: fresh.student_schools } : fresh }); throw e }
 }
+export const enter = ({ student_id: _, ...session }: Joined) => keep(session)
 export async function signOut() {
   await api('session/', 'DELETE')
   write('session', null)

@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Svg, { Circle, Line as Stroke, Polyline } from 'react-native-svg'
 import { api, day, when, type Me, type Next, type Subject } from './api'
-import { screenFor, useAct, useLoad, type Go } from './load'
-import { Option } from './Attempt'
-import { Ring } from './Centre'
-import { Badge, band, Bar, Box, Button, C, Choice, Field, Icon, Line, Note, Page, subjectIcon, sure, T, Wait, Wrap, Wrong, type IconName } from './ui'
+import { useAct, useLoad, type Go } from './load'
+import { band, Bar, Box, Button, C, Choice, Field, Line, Note, Page, sure, T, Wait, Wrap, Wrong, type IconName } from './ui'
 
 const openNext = (go: Go, n: Next) => go(n.kind === 'test' ? { to: 'page', page: 'exams' } : { to: 'assignment', id: n.id })
 
@@ -49,21 +47,6 @@ export function SubjectPage({ name, go }: { name: string; go: Go }) {
 // ---------- progress and reports ----------
 
 type Report = { id: string; term: string; school: string; name: string; class_name: string; class_teacher: string; starts: string; ends: string; average: number | null; passed: number; subjects: { subject: string; percent: number; level: number; grade: string; passed: boolean }[]; comments: Record<string, string>; comment: string; activities: string[]; attendance: { days: number; present: number; absent: number; late: number } }
-type Data = { attendance: { absent: number; late: number; period: { name: string; days: number; present: number } }; steps: { text: string; link: string | null; action: string }[]; timeline: { id?: string; kind: string; date: string; title: string; text: string; by?: string }[]
-  academics: { average: number | null; passed: number; total: number; subjects: { name: string; average: number; level: number; grade: string; passed: boolean; pass_mark: number }[]; results: { attempt: string; title: string; subject: string; date: string; percent: number }[]; terms: { name: string; passed: number; total: number; average: number }[] } }
-
-export function Progress({ go }: { go: Go }) {
-  const q = useLoad<Data>('me/progress/'), reports = useLoad<Report[]>('my-reports/'), [all, setAll] = useState(false)
-  return <Page q={q}>{(d) => { const m = d.academics, p = d.attendance.period, praise = d.timeline.filter((r) => ['achievement', 'activity', 'feedback'].includes(r.kind)); return <>
-    <View style={{ flexDirection: 'row', gap: 10, marginBottom: 13 }}>{[[m.total ? `${m.passed} of ${m.total}` : 'None yet', 'subjects passed', C.blue], [m.average === null ? 'None yet' : `${m.average}%`, 'overall average', C.pink]].map(([v, t, c]) => <View key={t} style={{ flex: 1, backgroundColor: c, borderRadius: 18, padding: 14 }}><T bold style={{ fontSize: 25, lineHeight: 31 }}>{v}</T><T small>{t}</T></View>)}</View>
-    {!!reports.data?.length && <Box title="Term reports">{reports.data.map((r, i) => <Line key={r.id} first={i === 0} icon="document-text-outline" title={r.term} right={<T bold>{r.average}%</T>} onPress={() => go({ to: 'report', id: r.id })} />)}</Box>}
-    {d.steps.length > 0 && <Box title="What to do next" color={C.blue}>{d.steps.map((s) => { const to = screenFor(s.link); return <View key={s.text} style={{ marginBottom: 8, gap: 8 }}><T>{s.text}</T>{to && <View style={{ flexDirection: 'row' }}><Button kind="light" title={s.action} onPress={() => go(to)} /></View>}</View> })}</Box>}
-    {m.subjects.length > 0 && <Box title="Subjects">{m.subjects.map((s, i) => <Line key={s.name} first={i === 0} title={s.name} sub={`Level ${s.level}, ${s.grade}. ${s.passed ? 'Passed' : `Not yet, pass mark ${s.pass_mark}%`}`} right={<T bold style={{ color: band(s.average, s.pass_mark) }}>{s.average}%</T>} onPress={() => go({ to: 'subject', name: s.name })} />)}</Box>}
-    {m.terms.length > 1 && <Box title="Term by term">{m.terms.map((t) => <View key={t.name} style={{ marginBottom: 10, gap: 4 }}><T>{t.name}: <T bold>{t.average}%</T>, {t.passed} of {t.total} passed</T><Bar value={t.average} /></View>)}</Box>}
-    {m.results.length > 0 && <Box title="Every result">{(all ? m.results : m.results.slice(0, 6)).map((r, i) => <Line key={r.attempt} first={i === 0} title={r.title} sub={`${r.subject}, ${day(r.date)}`} right={<T bold>{r.percent}%</T>} onPress={() => go({ to: 'attempt', id: r.attempt })} />)}{m.results.length > 6 && <Button kind="light" title={all ? 'Show fewer' : `Show all ${m.results.length}`} onPress={() => setAll(!all)} />}</Box>}
-    {p.days > 0 && <Box title="Attendance"><T style={{ marginBottom: 7 }}>{p.name}: <T bold>{p.present} of {p.days} days</T> in class, {d.attendance.late} late</T><Bar value={(100 * p.present) / p.days} color={C.good} /></Box>}
-    {praise.length > 0 && <Box title="Achievements and feedback">{praise.map((r, i) => <Line key={i} first={i === 0} icon="ribbon-outline" title={r.text} sub={`${day(r.date)}${r.by ? `, ${r.by}` : ''}`} />)}</Box>}</> }}</Page>
-}
 
 export function ReportPage({ id }: { id: string }) {
   const q = useLoad<Report[]>('my-reports/')
@@ -117,67 +100,3 @@ function Ideas({ close }: { close: (saved: boolean) => void }) {
 }
 
 // ---------- practice ----------
-
-type Item = { id: string; subject: string; test: string; topic: string; prompt: string; options: string[]; correct: number; explanation: string; fixed?: boolean }
-type Reply = { topic: { name: string; before: number; now: number } | null; lesson: { id: string; title: string } | null }
-type PSet = { id: string; subject: string; title: string; from: string; questions: number; fixed: number; topics: string[]; minutes: number; state: 'pending' | 'completed'; first: { prompt: string; options: string[] } | null }
-type PSets = { sets: PSet[]; done: number; total: number; subjects: { name: string; pending: number }[] }
-const TIPS = ['Take your time and read each question carefully.', 'Cover the options and try to answer first. Then check which option matches.', 'When you get one wrong, read the explanation before you go on.', 'Short practice every day works better than a long session once a week.']
-
-export function Practice({ subject: first = '', go }: { subject?: string; go: Go }) {
-  const q = useLoad<PSets>('me/practice/sets/'), [subject, setSubject] = useState(first), [tab, setTab] = useState<'all' | 'pending' | 'completed'>('all'), [open, setOpen] = useState(''), [playing, setPlaying] = useState<PSet | null>(null)
-  if (playing) return <Playing x={playing} go={go} close={() => { setPlaying(null); void q.again() }} />
-  return <Page q={q}>{(d) => {
-    const mine = d.sets.filter((x) => !subject || x.subject.toLowerCase() === subject.toLowerCase())
-    const count = { all: mine.length, pending: mine.filter((x) => x.state === 'pending').length, completed: mine.filter((x) => x.state === 'completed').length }
-    const list = mine.filter((x) => tab === 'all' || x.state === tab), shown = open || list.find((x) => x.state === 'pending')?.id || list[0]?.id, part = d.total ? d.done / d.total : 0
-    return <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.blue, borderRadius: 22, padding: 16, marginBottom: 12 }}>
-        <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="pencil" size={28} color={C.white} /></View>
-        <View style={{ flex: 1 }}><T bold style={{ fontSize: 26, lineHeight: 32 }}>Practice</T><T small>Practise the questions you missed. Nothing here counts for marks.</T></View></View>
-      <Box><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Ring part={part} size={88}><T bold style={{ fontSize: 19 }}>{Math.round(part * 100)}%</T></Ring>
-        <View style={{ flex: 1 }}><T small muted>Practice completed</T><T bold style={{ fontSize: 22, lineHeight: 29 }}>{d.done} of {d.total}</T><T small muted>{d.total === 0 ? 'Practice appears after your next test.' : d.done === d.total ? 'Every question you missed is now right.' : `${d.total - d.done} to go to reach 100%.`}</T></View></View></Box>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingBottom: 10 }}>{[{ name: '', pending: d.sets.filter((x) => x.state === 'pending').length }, ...d.subjects].map((x) => <Choice key={x.name || 'all'} title={`${x.name || 'All subjects'}${x.pending ? ` (${x.pending})` : ''}`} on={x.name.toLowerCase() === subject.toLowerCase()} onPress={() => { setSubject(x.name); setOpen('') }} />)}</ScrollView>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, backgroundColor: C.canvas, borderRadius: 16, padding: 4, marginBottom: 12 }}>{(['all', 'pending', 'completed'] as const).map((k) => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? C.violet : 'transparent' }}>
-        <T small bold style={{ color: tab === k ? C.white : C.ink }}>{k === 'all' ? 'All' : k === 'pending' ? 'Pending' : 'Completed'} ({count[k]})</T></Pressable>)}</View>
-      {list.length === 0 ? <Box><T muted>{d.total === 0 ? 'Nothing to practise yet. Questions you miss in a test appear here after your teacher releases the results.' : 'Nothing here.'}</T></Box> : list.map((x) => { const done = x.state === 'completed', on = shown === x.id
-        return <View key={x.id} style={{ borderWidth: on ? 1.5 : 1, borderColor: on ? '#c9bdf7' : C.line, borderRadius: 20, backgroundColor: C.white, marginBottom: 10, overflow: 'hidden' }}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => setOpen(on ? 'none' : x.id)} style={{ flexDirection: 'row', gap: 12, padding: 14 }}>
-            <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: C.canvas, alignItems: 'center', justifyContent: 'center' }}><Icon name={subjectIcon(x.subject)} /></View>
-            <View style={{ flex: 1, gap: 2 }}><Badge text={done ? 'Completed' : 'Pending'} tone={done ? 'good' : 'warn'} /><T bold style={{ fontSize: 16, marginTop: 4 }}>{x.subject}: {x.topics.length ? `${x.topics.join(', ')} practice` : 'Practice'}</T><T small muted>The questions you missed in {x.title}.</T>
-              <T small muted>{x.questions} question{x.questions === 1 ? '' : 's'}, {x.minutes} min, {x.fixed} of {x.questions} right</T></View></Pressable>
-          {on && <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}>{x.first && <View style={{ backgroundColor: C.blue, borderRadius: 16, padding: 13, gap: 7 }}><Badge text={`Question 1 of ${x.questions - x.fixed}`} /><T bold style={{ fontSize: 17 }}>{x.first.prompt}</T>
-            {x.first.options.map((o, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.white, borderRadius: 12, padding: 10 }}><View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: C.canvas, alignItems: 'center', justifyContent: 'center' }}><T small bold>{'ABCDEFGH'[i]}</T></View><T style={{ flex: 1 }}>{o}</T></View>)}</View>}
-            <T small muted>From {x.title}, {day(x.from, { day: 'numeric', month: 'short', year: 'numeric' })}</T>
-            <Button kind="violet" icon="play" title={done ? 'Practise again' : 'Start practice'} onPress={() => setPlaying(x)} /></View>}
-        </View> })}
-      <Box color={C.pink}><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 4 }}><Icon name="bulb-outline" size={19} /><T bold>Study tip</T></View><T>{TIPS[new Date().getDate() % TIPS.length]}</T></Box>
-    </>
-  }}</Page>
-}
-
-function Playing({ x, go, close }: { x: PSet; go: Go; close: () => void }) {
-  const q = useLoad<Item[]>(`me/practice/?set=${x.id}`), [round, setRound] = useState(0)
-  return <Page q={q}>{(all) => { const d = x.state === 'completed' ? all : all.filter((i) => !i.fixed)
-    return <><View style={{ marginBottom: 10 }}><Button kind="light" icon="arrow-back" title="All practice" onPress={close} /></View><T bold style={{ fontSize: 19, marginBottom: 10 }}>{x.subject}: {x.title}</T>
-      {d.length === 0 ? <Box><T>Nothing left to practise here.</T></Box> : <Run key={round} items={d} go={go} again={() => { void q.again(); setRound(round + 1) }} />}</> }}</Page>
-}
-function Run({ items, go, again }: { items: Item[]; go: Go; again: () => void }) {
-  const [list] = useState(items), [at, setAt] = useState(0), [choice, setChoice] = useState<number | null>(null), [shown, setShown] = useState(false), [right, setRight] = useState(0), [r, setR] = useState<Reply | null>(null), q = list[at], good = !!q && choice === q.correct
-  if (!q) return <Box color={C.blue}><T bold style={{ fontSize: 42, lineHeight: 50, textAlign: 'center' }}>{right} of {list.length}</T><T style={{ textAlign: 'center', marginBottom: 14 }}>{right === list.length ? 'All correct. You have closed these gaps.' : 'Good practice. Try again, or ask Rene about the ones you missed.'}</T><Button title="Practise again" onPress={again} /></Box>
-  return <><View style={{ flexDirection: 'row', marginBottom: 8, gap: 10, alignItems: 'center' }}><Badge text={`Question ${at + 1} of ${list.length}`} /><T small muted style={{ flex: 1 }}>{q.subject}{q.topic && `: ${q.topic}`}</T></View><T bold style={{ fontSize: 20, lineHeight: 27, marginBottom: 14 }}>{q.prompt}</T>
-    {q.options.map((o, i) => <Option key={i} index={i} text={o} on={choice === i} disabled={shown} mark={shown ? i === q.correct ? 'right' : i === choice ? 'wrong' : undefined : undefined} onPress={() => setChoice(i)} />)}
-    {shown && <View accessibilityLiveRegion="polite" style={{ gap: 10, marginBottom: 14 }}><T bold style={{ fontSize: 18, color: good ? C.good : C.bad }}>{good ? 'Correct' : `Not yet. The right answer is ${'ABCDEFGH'[q.correct]}.`}</T>{!!q.explanation && <View style={{ backgroundColor: C.blue, borderRadius: 14, padding: 13 }}><T><T bold>Why: </T>{q.explanation}</T></View>}{r?.topic && <T>{r.topic.name}: <T bold>{r.topic.now === r.topic.before ? `${r.topic.now}%` : `${r.topic.before}% to ${r.topic.now}%`}</T> when practice is counted. Your marks stay the same.</T>}
-      {r?.lesson && <Button kind="light" icon="book-outline" title={`Lesson: ${r.lesson.title}`} onPress={() => go({ to: 'lesson', id: r.lesson!.id })} />}{!good && <Button kind="light" icon="chatbubble-ellipses-outline" title="Ask Rene to explain" onPress={() => go({ to: 'rene', subject: q.subject, ask: `Please explain this question to me: ${q.prompt}` })} />}</View>}
-    {shown ? <Button title={at + 1 < list.length ? 'Next question' : 'See how I did'} onPress={() => { setAt(at + 1); setChoice(null); setShown(false); setR(null) }} /> : <Button kind="violet" title="Check my answer" disabled={choice === null} onPress={() => { setShown(true); if (good) setRight(right + 1); void api<Reply>('me/practice/', 'POST', { question: q.id, choice }).then(setR).catch(() => {}) }} />}</>
-}
-
-// ---------- achievements ----------
-
-const MEDAL: Record<string, IconName> = { first: 'checkmark-circle', ten: 'checkmark-done', run5: 'calendar', run20: 'calendar', study10: 'locate', rise10: 'trending-up', pass: 'ribbon', here: 'person' }
-export function Achievements() {
-  const q = useLoad<{ badges: { id: string; title: string; text: string; value: number; goal: number; unit: string; earned: boolean }[]; activity: { streak: number; best: number }; notes: { id: string; text: string; date: string }[] }>('me/achievements/')
-  return <Page q={q}>{(d) => <><Box color={C.ink}><View style={{ flexDirection: 'row' }}>{[[d.activity.streak, 'learning days in a row'], [d.badges.filter((b) => b.earned).length, `of ${d.badges.length} badges`]].map(([n, t]) => <View key={t} style={{ flex: 1 }}><T bold style={{ color: C.white, fontSize: 42, lineHeight: 50 }}>{n}</T><T small style={{ color: C.white }}>{t}</T></View>)}</View><T small style={{ color: '#d4d6de', marginTop: 10 }}>You only compete with yourself here. Your classmates cannot see this page.</T></Box>
-    {d.badges.map((b) => <View key={b.id} style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 9 }}><View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: b.earned ? C.violet : C.canvas }}><Icon name={b.earned ? MEDAL[b.id] ?? 'checkmark-circle' : 'lock-closed'} size={25} color={b.earned ? C.white : C.muted} /></View><View style={{ flex: 1, gap: 3 }}><T bold>{b.title}</T><T small muted>{b.text}</T>{!b.earned && <><Bar value={(100 * b.value) / b.goal} /><T small muted>{b.value}{b.unit === '%' && '%'} of {b.goal}{b.unit === '%' ? '%' : b.unit && ` ${b.unit}`}</T></>}</View></View>)}
-    {d.notes.length > 0 && <View style={{ marginTop: 14 }}><Box title="From your teachers" color={C.pink}>{d.notes.map((n, i) => <Line key={n.id} first={i === 0} title={n.text} sub={day(n.date)} />)}</Box></View>}</>}</Page>
-}

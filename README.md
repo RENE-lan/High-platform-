@@ -43,7 +43,10 @@ Stop with Ctrl+C.
 | `src/Lessons.tsx`, `src/downloads.ts` | My study, Downloaded, lessons |
 | `src/Attempt.tsx` | Tests: list, writing, lock, results |
 | `src/Work.tsx`, `src/Rene.tsx` | Assignments, Ask Rene |
-| `src/Learning.tsx`, `src/School.tsx` | Subjects, progress, planner, practice; timetable, calendar, activities, account |
+| `src/Week.tsx`, `src/Board.tsx` | Timetable with changes and reminders; calendar and notice board |
+| `src/Practise.tsx`, `src/Mine.tsx`, `src/Clubs.tsx` | Practice; progress and achievements; activities for students and parents |
+| `src/Learning.tsx`, `src/School.tsx` | One subject, planner, term report; live classes, feedback, account |
+| `src/Pic.tsx` | Photos of subjects, clubs and notices, taken from the platform (version 28 or newer) |
 | `src/api.ts`, `src/files.ts`, `src/ui.tsx` | Connection, files, the look |
 
 ## Browser version on Render (for trying it on a computer)

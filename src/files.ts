@@ -37,11 +37,11 @@ export async function openFile(url: string, name: string) {
 }
 
 /** Sends a file in pieces. After a dropped connection it asks the platform where to continue. */
-export async function upload(parent: string, uri: string, name: string, onProgress: (part: number) => void) {
+export async function upload(parent: string, uri: string, name: string, onProgress: (part: number) => void, more: object = {}) {
   const web = Platform.OS === 'web' ? new Uint8Array(await (await fetch(uri)).arrayBuffer()) : null  // a picked file in a browser
   const file = new File(uri), size = web ? web.length : file.size ?? 0
   if (!size) throw new Error('This file is empty or could not be read.')
-  const { id, chunk } = await api<{ id: string; chunk: number }>(`${parent}/files/`, 'POST', { name, size }), piece = Math.min(chunk, 1024 * 1024), h = web ? { offset: 0, readBytesSync(n: number) { return web.slice(this.offset, this.offset + n) }, close() {} } : file.open(FileMode.ReadOnly)
+  const { id, chunk } = await api<{ id: string; chunk: number }>(`${parent}/files/`, 'POST', { name, size, ...more }), piece = Math.min(chunk, 1024 * 1024), h = web ? { offset: 0, readBytesSync(n: number) { return web.slice(this.offset, this.offset + n) }, close() {} } : file.open(FileMode.ReadOnly)
   try {
     for (let sent = 0, failed = 0; sent < size;) {
       try {

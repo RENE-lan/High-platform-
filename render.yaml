@@ -13,6 +13,9 @@ services:
       - type: rewrite
         source: /api/*
         destination: https://school-platform-46de.onrender.com/api/*
+      - type: rewrite        # the photos of the platform
+        source: /photos/*
+        destination: https://school-platform-46de.onrender.com/photos/*
       - type: rewrite
         source: /*
         destination: /index.html
