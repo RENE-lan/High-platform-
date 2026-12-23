@@ -2,7 +2,7 @@
 # Free static site. /api goes on to the platform, so the browser sees one site and the sign-in works.
 services:
   - type: web
-    name: school-app-web
+    name: high-school-mobile-app
     runtime: static
     buildCommand: npm ci && npx expo export --platform web
     staticPublishPath: ./dist
